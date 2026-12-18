@@ -4,6 +4,10 @@
 //! `crate::types::MAX_TAGS_PER_TRANSACTION` (issue #471) and rejects empty
 //! tag strings (issue #558), since an empty tag would render as a zero-byte
 //! event topic that consumers cannot distinguish from a missing topic.
+//!
+//! `validate_nonzero_amount` rejects zero and negative amounts (issue #559),
+//! since a negative value would otherwise reach storage and corrupt the
+//! treasury balance.
 
 use soroban_sdk::{String, Vec};
 
@@ -24,6 +28,18 @@ pub fn validate_tags(tags: &Vec<String>) -> Result<(), ContractError> {
         if tag.len() == 0 {
             return Err(ContractError::TagLimitExceeded);
         }
+    }
+
+    Ok(())
+}
+
+/// Validate that an amount is strictly positive.
+///
+/// Rejects zero and negative values with `ContractError::InvalidAmount` so
+/// that negative amounts cannot flow through to `set_treasury_balance`.
+pub fn validate_nonzero_amount(amount: i128) -> Result<(), ContractError> {
+    if amount <= 0 {
+        return Err(ContractError::InvalidAmount);
     }
 
     Ok(())
