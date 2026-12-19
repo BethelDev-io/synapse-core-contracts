@@ -102,6 +102,10 @@ pub enum ContractError {
     NotPendingAdmin = 12,
     /// `require_guardian` failed: caller is not the guardian.
     NotGuardian = 13,
+    /// `require_pending_admin` failed: no admin transfer is pending
+    /// (issue #542). Distinct from `NotPendingAdmin` so callers can tell a
+    /// missing transfer apart from a wrong caller.
+    NoPendingAdmin = 14,
     /// The contract is paused; use `get_pause_state` (issue #470).
     ContractPaused = 20,
     /// A referenced entity already exists.
