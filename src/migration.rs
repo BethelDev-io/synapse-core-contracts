@@ -270,6 +270,14 @@ thread_local! {
     > = std::cell::RefCell::new(std::collections::BTreeMap::new());
 }
 
+/// Classify whether a single schema change is compatible with the declared
+/// compatibility window (ADR-0006).
+///
+/// Added fields are backward-compatible; removed fields are always breaking.
+pub fn is_change_compatible(change: &SchemaChange) -> bool {
+    matches!(change.direction, SchemaChangeDirection::Added)
+}
+
 /// Minimal capture of critical pre-upgrade state, taken immediately before
 /// `upgrade()` / `upgrade_and_migrate()` swap the WASM.
 ///
@@ -313,3 +321,6 @@ impl UpgradeSnapshot {
         compare_schema_versions(env, &manifest, schema_version, schema_version)?;
         Ok(Self {
             wasm_hash: StorageClient::get_wasm_hash(env),
+    
+
+/* … truncated 3048 chars — edit only what you need near the top … */
