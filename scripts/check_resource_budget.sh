@@ -99,6 +99,15 @@ fi
 # src/bench_resources.rs. Each finding line carries the entry name, baseline
 # value, measured value and delta so a regression can be pinpointed directly.
 FINDINGS="$(printf '%s\n' "$OUTPUT" | grep -E 'REGRESSION|FINDING' || true)"
+# Fix #527: a parse failure in bench_resources.rs must not be hidden behind a
+# zero exit. If the harness exited non-zero, propagate its error output and
+# fail the gate (unless the caller explicitly expects a failing gate).
+if [[ "$STATUS" -ne 0 && "$EXPECT_FAIL" -ne 1 ]]; then
+  echo "" >&2
+  echo "ERROR: resource baseline parse/gate step failed (exit $STATUS):" >&2
+  printf '%s\n' "$OUTPUT" >&2
+  exit "$STATUS"
+fi
 
 if [[ "$EXPECT_FAIL" -eq 1 ]]; then
   if [[ "$STATUS" -ne 0 ]]; then

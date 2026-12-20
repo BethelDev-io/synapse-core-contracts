@@ -9,6 +9,7 @@ pub enum TreasuryError {
     NotConfigured,
     InsufficientBalance,
     StorageReadFailed,
+    InsufficientBalance(i128),
 }
 
 pub fn get_treasury_balance(env: &soroban_sdk::Env) -> Result<i128, TreasuryError> {
@@ -43,6 +44,8 @@ pub fn withdraw_from_treasury(env: &soroban_sdk::Env, amount: i128) -> Result<()
     // FIX (#520): Use checked accessor and guard against underflow before subtracting
     if amount < 0 || balance < amount {
         return Err(TreasuryError::InsufficientBalance);
+    if _balance < amount {
+        return Err(TreasuryError::InsufficientBalance(amount));
     }
 
     let new_balance = balance
