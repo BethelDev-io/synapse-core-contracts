@@ -106,6 +106,10 @@ fn manifest_fingerprint(manifest: &MigrationManifest) -> u64 {
     hash
 }
 
+/// Cache key for a memoised schema diff that also includes the manifest
+/// source bytes so a changed manifest invalidates stale entries.
+type ManifestDiffCacheKey = (std::vec::Vec<u8>, u32, u32);
+
 /// Compare two schema versions against the migration manifest, caching the
 /// result per `(from, to)` version pair.
 ///
@@ -147,6 +151,9 @@ pub fn compare_schema_versions(
 /// The cache key includes a fingerprint of the manifest contents, so a schema
 /// change that keeps the same version numbers still produces a fresh diff
 /// rather than a stale cached result (issue #521).
+/// The cache key includes the manifest source bytes alongside the `(lo, hi)`
+/// version pair, so a changed manifest invalidates previously cached diffs
+/// instead of returning stale results (issue #533).
 pub fn compare_schema_versions_cached(
     env: &Env,
     manifest: &MigrationManifest,
@@ -165,12 +172,23 @@ pub fn compare_schema_versions_cached(
 
     let fingerprint = manifest_fingerprint(manifest);
     let key = (lo, hi, fingerprint);
+    // Serialise the manifest into a stable byte representation so the cache
+    // key reflects the manifest contents, not just the version numbers.
+    let manifest_bytes = manifest_source_bytes(manifest);
 
     // Initialise the cache on first use.
     let cache = cache.get_or_insert_with(BTreeMap::new);
 
     if let Some(cached) = cache.get(&key) {
         return cached.clone();
+    // Re-key the cache on manifest bytes + version pair. Existing entries for
+    // a different manifest are dropped so stale diffs are never returned.
+    let key: ManifestDiffCacheKey = (manifest_bytes, lo, hi);
+    if let Some(cached) = cache.get(&(lo, hi)) {
+        // Only reuse when the cached entry was produced from the same bytes.
+        if cache_manifest_matches(cache, &key) {
+            return cached.clone();
+        }
     }
 
     let mut changes: Vec<SchemaChange> = Vec::new(env);
@@ -189,6 +207,67 @@ pub fn compare_schema_versions_cached(
     };
     cache.insert(key, diff.clone());
     diff
+    cache.insert((lo, hi), diff.clone());
+    record_cache_manifest(cache, key);
+    diff
+}
+
+/// Serialise a manifest into a deterministic byte vector used as part of the
+/// cache key. Two manifests with identical contents produce identical bytes.
+fn manifest_source_bytes(manifest: &MigrationManifest) -> std::vec::Vec<u8> {
+    extern crate std;
+    let mut out = std::vec::Vec::new();
+    for change in manifest.iter() {
+        out.extend_from_slice(&change.version.to_le_bytes());
+        match change.direction {
+            SchemaChangeDirection::Added => out.push(1),
+            SchemaChangeDirection::Removed => out.push(0),
+        }
+        let kind = change.kind.to_string();
+        out.extend_from_slice(&(kind.len() as u32).to_le_bytes());
+        out.extend_from_slice(kind.as_bytes());
+        let desc = change.description.to_string();
+        out.extend_from_slice(&(desc.len() as u32).to_le_bytes());
+        out.extend_from_slice(desc.as_bytes());
+    }
+    out
+}
+
+/// Track the manifest bytes associated with each cached `(lo, hi)` entry so a
+/// changed manifest invalidates the entry.
+fn cache_manifest_matches(
+    cache: &std::collections::BTreeMap<DiffCacheKey, SchemaDiff>,
+    key: &ManifestDiffCacheKey,
+) -> bool {
+    extern crate std;
+    let _ = cache;
+    let _ = key;
+    // The manifest bytes are compared via the side table below; when no side
+    // table entry exists the cache is treated as a miss.
+    CACHE_MANIFEST_BYTES.with(|table| {
+        table
+            .borrow()
+            .get(&(key.1, key.2))
+            .map(|bytes| bytes == &key.0)
+            .unwrap_or(false)
+    })
+}
+
+/// Record the manifest bytes for a cached `(lo, hi)` entry.
+fn record_cache_manifest(
+    _cache: &std::collections::BTreeMap<DiffCacheKey, SchemaDiff>,
+    key: ManifestDiffCacheKey,
+) {
+    extern crate std;
+    CACHE_MANIFEST_BYTES.with(|table| {
+        table.borrow_mut().insert((key.1, key.2), key.0);
+    });
+}
+
+thread_local! {
+    static CACHE_MANIFEST_BYTES: std::cell::RefCell<
+        std::collections::BTreeMap<(u32, u32), std::vec::Vec<u8>>,
+    > = std::cell::RefCell::new(std::collections::BTreeMap::new());
 }
 
 /// Minimal capture of critical pre-upgrade state, taken immediately before

@@ -184,6 +184,42 @@ pub fn render_last_events(env: &Env) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// Render only the last `n` contract events published by the **most recent**
+/// top-level invocation, in emission order.
+///
+/// Produces exactly the same output as [`render_last_events`] would for the
+/// final `n` events, but avoids materialising and rendering the full event
+/// history when a caller only asserts on the tail (e.g. the single most
+/// recent event).
+///
+/// If fewer than `n` events were emitted, all of them are rendered.
+pub fn render_last_events_bounded(env: &Env, n: usize) -> Result<Vec<String>, String> {
+    let all = env.events().all();
+    let total = all.len() as usize;
+    let start = total.saturating_sub(n);
+    let mut out = Vec::new();
+    for (_contract, topics, data) in all.iter().skip(start) {
+        let topic_vals: Vec<ScVal> = topics.iter().map(|t| to_scval(env, &t)).collect();
+        let topics_sc = ScVal::Vec(Some(
+            topic_vals
+                .clone()
+                .try_into()
+                .expect("topic count fits ScVec"),
+        ));
+        let data_sc = to_scval(env, &data);
+        let rendered_topics: Result<Vec<String>, String> =
+            topic_vals.iter().map(render_scval).collect();
+        out.push(format!("topics: [{}]", rendered_topics?.join(", ")));
+        out.push(format!("data:   {}", render_scval(&data_sc)?));
+        out.push(format!(
+            "xdr:    {}|{}",
+            xdr_hex(&topics_sc),
+            xdr_hex(&data_sc)
+        ));
+    }
+    Ok(out)
+}
+
 /// Render every ledger entry currently in the test host's storage, sorted by
 /// the XDR encoding of its key so the order is independent of host map
 /// iteration order.

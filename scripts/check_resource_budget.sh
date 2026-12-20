@@ -24,6 +24,11 @@
 # Fix #555: on failure, surface the per-entry `Finding` values produced by the
 # comparison in src/bench_resources.rs (entry name, baseline, measured, delta)
 # instead of a single summary line.
+# Fix #535: the harness parses the baseline once and reuses the parsed
+# `Baseline` across every check via `compare_with_baseline` /
+# `exceeds_with_baseline`, instead of re-reading resource_baseline.toml per
+# check. This script still passes the path once; the single parse happens in
+# the Rust harness.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
