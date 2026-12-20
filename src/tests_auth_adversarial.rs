@@ -58,3 +58,21 @@ fn revoke_guardian_rejects_non_guardian_with_context() {
         other => panic!("expected Unauthorized error, got {:?}", other),
     }
 }
+
+// ─── accept_admin_transfer consumes pending admin ─────────────────────────────
+
+#[test]
+fn test_accept_admin_transfer_cannot_be_reaccepted() {
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let admin = Address::generate(&env);
+    let pending = Address::generate(&env);
+
+    admin::propose_admin(&env, &admin, &pending).unwrap();
+    admin::accept_admin_transfer(&env, &pending).unwrap();
+
+    // The pending slot must be cleared, so a second acceptance fails.
+    let second = admin::accept_admin_transfer(&env, &pending);
+    assert_eq!(second, Err(ContractError::NotPendingAdmin));
+}

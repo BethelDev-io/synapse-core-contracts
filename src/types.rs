@@ -111,4 +111,10 @@ pub enum ContractError {
     /// A tag failed validation (issue #566). The payload carries the
     /// offending tag string so callers can identify which entry was rejected.
     InvalidTag(String) = 26,
+    /// `quorum_met` failed: no relay signers are registered (issue #563).
+    NoRelaySigners = 25,
+    /// `quorum_met` failed: the relay threshold has not been set (issue #563).
+    RelayThresholdNotSet = 26,
+    /// `quorum_met` failed: fewer valid signers than the threshold (issue #563).
+    InsufficientRelaySigners = 27,
 }

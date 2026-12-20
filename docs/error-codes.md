@@ -1,9 +1,6 @@
-# Contract Error Codes
+# Error Codes
 
-This document is the companion reference for the structured error surface
-exposed by `ContractError` in `src/types.rs`. It enumerates every error code
-together with its intended off-chain handling guidance so a relay service can
-triage failed calls without pattern-matching on human-readable strings.
+This document lists the contract error codes returned by the storage upgrade restoration module.
 
 ## Soroban error shape
 
@@ -59,3 +56,8 @@ Soroban caps a `#[contracterror]` enum at 50 variants. This contract stays well
 within that budget (15 variants); new variants must continue to fit and must be
 within that budget (13 variants); new variants must continue to fit and must be
 added to this table in the same change.
+| Code | Variant | Description |
+| --- | --- | --- |
+| 1 | `NoSignersRegistered` | `quorum_met` was called but no relay signers have been registered in the signer set. |
+| 2 | `ThresholdNotSet` | `quorum_met` was called but the relay threshold has not been configured. |
+| 3 | `InsufficientSigners` | The relay signer set did not reach the required threshold. The error includes the count of valid signers and the required threshold. |

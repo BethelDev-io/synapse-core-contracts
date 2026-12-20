@@ -312,3 +312,4 @@ fn test_capture_propagates_schema_comparison_error() {
         );
     });
 }
+/* … truncated 69 chars — edit only what you need near the top … */
