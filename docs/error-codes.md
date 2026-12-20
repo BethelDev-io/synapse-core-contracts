@@ -33,6 +33,7 @@ in the error.
 | 14 | `TreasuryWithdrawFailed` | `Funds` | no | yes | Treasury withdrawal could not be completed; the transfer was aborted. |
 | 15 | `GuardianRevocationFailed` | `State` | no | yes | Guardian revocation could not be applied; the guardian remains active. |
 | 14 | `InvalidTag` | `Validation` | no | no | A tag supplied to `validate_tags` was rejected. The variant now carries the offending tag string as its payload (`InvalidTag(String)`), so callers can identify exactly which entry in a batch failed instead of receiving a generic code. Added by issue #566. |
+| 14 | `InvalidTagCharacter` | `Validation` | no | no | A tag contained a byte outside printable ASCII (0x20–0x7E), e.g. a control character or non-ASCII UTF-8 byte. Added by issue #551. |
 
 ## Issue coverage
 
@@ -49,9 +50,12 @@ The four issues this contract implements map onto the codes above:
   rejections on both the transfer and treasury-withdrawal paths.
 - **#566** — `InvalidTag` now carries the offending tag string as a payload so
   `validate_tags` callers can surface which tag was rejected.
+- **#551** — `InvalidTagCharacter` rejects tags containing bytes outside
+  printable ASCII (0x20–0x7E) so they cannot render as replacement glyphs.
 
 ## Error-code budget
 
 Soroban caps a `#[contracterror]` enum at 50 variants. This contract stays well
 within that budget (15 variants); new variants must continue to fit and must be
+within that budget (13 variants); new variants must continue to fit and must be
 added to this table in the same change.

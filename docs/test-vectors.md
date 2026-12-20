@@ -29,6 +29,10 @@ cargo run -- --pretty > ../../test-vectors.json
 The exporter accepts `--pretty` (pretty-print the JSON output) and `--help`
 (print usage). Running it with no arguments or with an unrecognised argument
 prints a usage line to stderr and exits non-zero.
+Run `cargo run -- --help` (or `-h`) to print the accepted arguments and exit
+with status 0. Passing an unknown argument prints the same usage block to
+stderr and exits with a non-zero status, so CI scripts fail fast on typos.
+Invoking the tool with no arguments keeps the default behaviour.
 
 Vectors are serialised incrementally as they are produced, in a fixed
 registration order, so the output ordering is stable and diffs stay small.
