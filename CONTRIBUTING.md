@@ -98,6 +98,9 @@ This is the same command `make setup` uses; the hook lives at
 `.git-hooks/pre-commit`. When a check fails, the hook prints the command that
 fixes it (`cargo fmt --all` for formatting, `cargo clippy --fix` for lints).
 
+`make check` runs a preflight that warns (without failing) when the hook is
+not installed, so you know your local gates differ from CI.
+
 ### Full check suite
 
 ```bash

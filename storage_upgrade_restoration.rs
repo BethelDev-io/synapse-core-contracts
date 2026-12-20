@@ -86,6 +86,7 @@ pub fn quorum_met(env: &Env, approvals: u32) -> bool {
 /// - `InsufficientSigners`: approvals are below the threshold; the error
 ///   carries the valid signer count and the required threshold.
 pub fn quorum_met(env: &Env, approvals: u32) -> Result<bool, Symbol> {
+pub fn quorum_met(env: &Env, approvals: &Vec<Address>) -> bool {
     let set: RelaySignerSet = env.storage()
         .persistent()
         .get(&symbol_short!("signers"))
@@ -104,6 +105,21 @@ pub fn quorum_met(env: &Env, approvals: u32) -> Result<bool, Symbol> {
     }
 
     Ok(true)
+    // Count only unique signers that are members of the stored relay set.
+    let mut counted: Vec<Address> = vec![env];
+    for signer in approvals.iter() {
+        let is_member = set.signers.iter().any(|s| s == signer);
+        if !is_member {
+            continue;
+        }
+        let already_counted = counted.iter().any(|c| c == signer);
+        if already_counted {
+            continue;
+        }
+        counted.push_back(signer.clone());
+    }
+
+    counted.len() >= set.threshold
 }
 
 // ============================================================================

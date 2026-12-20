@@ -10,6 +10,7 @@ pub enum TreasuryError {
     InsufficientBalance,
     StorageReadFailed,
     InsufficientBalance(i128),
+    InvalidAmount,
 }
 
 pub fn get_treasury_balance(env: &soroban_sdk::Env) -> Result<i128, TreasuryError> {
@@ -36,6 +37,9 @@ pub fn get_treasury_balance_checked(env: &soroban_sdk::Env) -> Result<i128, Trea
 }
 
 pub fn withdraw_from_treasury(env: &soroban_sdk::Env, amount: i128) -> Result<(), TreasuryError> {
+    // FIX: Reject zero-amount withdrawals before reading balance
+    validate_nonzero_amount(amount).map_err(|_| TreasuryError::InvalidAmount)?;
+
     // FIX: Check config exists first
     let balance = get_treasury_balance(env)?;  // Returns NotConfigured if missing
     // FIX: Propagate the specific balance read error (Issue #557)

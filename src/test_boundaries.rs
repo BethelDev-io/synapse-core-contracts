@@ -83,4 +83,28 @@ fn batch_tag_over_limit_on_later_entry_is_rejected_and_emits_event() {
     assert_eq!(result, Err(Ok(ContractError::TagLimitExceeded)));
     // The offending entry emits exactly one catalogued `taglimit` event.
     assert_eq!(env.events().all().len() - before, 1u32);
+fn unique_tags_at_limit_are_accepted() {
+    let (env, client, _admin, relay) = setup();
+    client.register_callback(&relay, &1u64, &100i128);
+    for i in 0..MAX_TAGS_PER_TRANSACTION {
+        let tag = String::from_str(&env, &format!("tag{}", i));
+        assert_eq!(
+            client.try_add_transaction_tag(&relay, &1u64, &tag),
+            Ok(Ok(()))
+        );
+    }
+}
+
+#[test]
+fn duplicate_tag_at_limit_is_rejected() {
+    let (env, client, _admin, relay) = setup();
+    client.register_callback(&relay, &1u64, &100i128);
+    let dup = String::from_str(&env, "dup");
+    for i in 0..(MAX_TAGS_PER_TRANSACTION - 1) {
+        let tag = String::from_str(&env, &format!("tag{}", i));
+        client.add_transaction_tag(&relay, &1u64, &tag);
+    }
+    client.add_transaction_tag(&relay, &1u64, &dup);
+    let result = client.try_add_transaction_tag(&relay, &1u64, &dup);
+    assert_eq!(result, Err(Ok(ContractError::TagLimitExceeded)));
 }
