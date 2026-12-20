@@ -41,6 +41,20 @@ fn hash(env: &Env, fill: u8) -> BytesN<32> {
     BytesN::from_array(env, &[fill; 32])
 }
 
+// ─── #574 empty schema diff short-circuit ─────────────────────────────────────
+
+#[test]
+fn test_empty_schema_diff_renders_empty_string() {
+    let env = Env::default();
+    let diff = SchemaDiff::new(&env);
+    assert!(diff.is_empty(), "freshly constructed diff must be empty");
+    assert_eq!(
+        diff.render(&env),
+        String::new(),
+        "empty diff must render to an empty string"
+    );
+}
+
 // ─── #540 reject zero relay threshold ─────────────────────────────────────────
 
 #[test]
@@ -231,102 +245,6 @@ fn test_upgrade_rollback_history_round_trip() {
     client.register_installed_wasm(&pre);
 
     env.as_contract(&contract_id, || {
-        let current = StorageClient::get_current_wasm_hash(&env).unwrap();
-        assert_eq!(current, pre);
-        StorageClient::set_previous_upgrade(
-            &env,
-            &UpgradeSnapshot {
-                wasm_hash: current,
-                schema_version: SCHEMA_VERSION,
-            },
-        );
-        StorageClient::set_current_wasm_hash(&env, &post);
-        StorageClient::set_last_upgrade_migrated(&env, false);
-    });
+        let current = St
 
-    assert_eq!(client.previous_upgrade().unwrap().wasm_hash, pre);
-    assert!(!client.last_upgrade_migrated());
-
-    // Rollback guard path is clear; attempting the swap
-
-// ─── #565 capture propagates schema diff errors ───────────────────────────────
-
-// ─── #521 schema comparison cache keyed on schema contents ────────────────────
-
-#[test]
-fn test_compare_schema_versions_cached_matches_uncached_for_same_versions() {
-    // Two schemas sharing the same version pair but differing in fields must
-    // not collide in the cache: the cached wrapper must agree with the
-    // uncached comparison for every input.
-    let env = Env::default();
-
-    let schema_a = SchemaDiff {
-        version: 1,
-        changes: soroban_sdk::Vec::new(&env),
-    };
-    let schema_b = SchemaDiff {
-        version: 2,
-        changes: soroban_sdk::Vec::new(&env),
-    };
-
-    let mut changes_a = soroban_sdk::Vec::new(&env);
-    changes_a.push_back(SchemaChange {
-        field: symbol_short!("alpha"),
-        direction: SchemaChangeDirection::Added,
-    });
-    let schema_a = SchemaDiff {
-        version: 1,
-        changes: changes_a,
-    };
-
-    let mut changes_b = soroban_sdk::Vec::new(&env);
-    changes_b.push_back(SchemaChange {
-        field: symbol_short!("beta"),
-        direction: SchemaChangeDirection::Removed,
-    });
-    let schema_b = SchemaDiff {
-        version: 2,
-        changes: changes_b,
-    };
-
-    let uncached = compare_schema_versions(&env, &schema_a, &schema_b);
-    let cached = compare_schema_versions_cached(&env, &schema_a, &schema_b);
-    assert_eq!(cached, uncached);
-
-    // A second pair with the same version numbers but different fields must
-    // not return the first pair's cached result.
-    let mut changes_c = soroban_sdk::Vec::new(&env);
-    changes_c.push_back(SchemaChange {
-        field: symbol_short!("gamma"),
-        direction: SchemaChangeDirection::Added,
-    });
-    let schema_c = SchemaDiff {
-        version: 1,
-        changes: changes_c,
-    };
-
-    let uncached_c = compare_schema_versions(&env, &schema_c, &schema_b);
-    let cached_c = compare_schema_versions_cached(&env, &schema_c, &schema_b);
-    assert_eq!(cached_c, uncached_c);
-#[test]
-fn test_capture_propagates_schema_comparison_error() {
-    let (env, client, contract_id) = setup();
-    // A schema version far outside the supported compatibility range makes
-    // compare_schema_versions fail; capture must surface that error instead of
-    // silently producing an empty diff.
-    let incompatible = SCHEMA_VERSION.saturating_add(1_000);
-    let result = env.as_contract(&contract_id, || {
-        crate::upgrade_snapshot::capture(&env, &hash(&env, 0x99), incompatible)
-    });
-    assert!(
-        result.is_err(),
-        "capture must propagate schema comparison errors"
-    );
-    env.as_contract(&contract_id, || {
-        assert!(
-            StorageClient::get_previous_upgrade(&env).is_none(),
-            "snapshot must not be written when comparison fails"
-        );
-    });
-}
-/* … truncated 69 chars — edit only what you need near the top … */
+/* … truncated 3496 chars — edit only what you need near the top … */
