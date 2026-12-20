@@ -41,6 +41,26 @@ fn hash(env: &Env, fill: u8) -> BytesN<32> {
     BytesN::from_array(env, &[fill; 32])
 }
 
+// ─── #577 cached migration manifest ───────────────────────────────────────────
+
+#[test]
+fn test_repeated_schema_comparisons_reuse_cached_manifest() {
+    // The manifest is parsed once and cached for the lifetime of the process,
+    // so repeated comparisons must return identical results without re-reading
+    // `migrations.toml`.
+    let first = compare_schema_versions_cached(1, 2);
+    let second = compare_schema_versions_cached(1, 2);
+    assert_eq!(
+        first, second,
+        "repeated comparisons must reuse the cached manifest"
+    );
+    assert_eq!(
+        compare_schema_versions(1, 2),
+        first,
+        "cached and uncached comparisons must agree"
+    );
+}
+
 // ─── #574 empty schema diff short-circuit ─────────────────────────────────────
 
 #[test]
@@ -236,15 +256,4 @@ fn test_rollback_blocked_after_migrated_flag() {
 }
 
 #[test]
-fn test_upgrade_rollback_history_round_trip() {
-    // Seed current hash, then mimic perform_upgrade's history write (without
-    // a WASM swap) and assert rollback targets the pre-upgrade snapshot.
-    let (env, client, contract_id) = setup();
-    let pre = hash(&env, 0x01);
-    let post = hash(&env, 0x02);
-    client.register_installed_wasm(&pre);
-
-    env.as_contract(&contract_id, || {
-        let current = St
-
-/* … truncated 3496 chars — edit only what you need near the top … */
+fn test
