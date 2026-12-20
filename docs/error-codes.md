@@ -32,6 +32,7 @@ in the error.
 | 13 | `TreasuryReadError` | `Internal` | no | yes | Treasury balance could not be read from storage during a withdrawal; the withdrawal was aborted. Added by issue #481. |
 | 14 | `TreasuryWithdrawFailed` | `Funds` | no | yes | Treasury withdrawal could not be completed; the transfer was aborted. |
 | 15 | `GuardianRevocationFailed` | `State` | no | yes | Guardian revocation could not be applied; the guardian remains active. |
+| 14 | `InvalidTag` | `Validation` | no | no | A tag supplied to `validate_tags` was rejected. The variant now carries the offending tag string as its payload (`InvalidTag(String)`), so callers can identify exactly which entry in a batch failed instead of receiving a generic code. Added by issue #566. |
 
 ## Issue coverage
 
@@ -46,6 +47,8 @@ The four issues this contract implements map onto the codes above:
   event emitted alongside the error.
 - **#472** — `ZeroAmount` is the dedicated, documented code for zero-amount
   rejections on both the transfer and treasury-withdrawal paths.
+- **#566** — `InvalidTag` now carries the offending tag string as a payload so
+  `validate_tags` callers can surface which tag was rejected.
 
 ## Error-code budget
 
