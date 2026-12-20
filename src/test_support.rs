@@ -39,6 +39,13 @@ use soroban_sdk::{
 /// `<unknown:VariantName>` placeholder rather than panicking, so a snapshot
 /// mismatch still produces a readable diff instead of aborting the harness.
 pub fn render_scval(v: &ScVal) -> String {
+/// # Errors
+///
+/// Returns `Err` for any `ScVal` variant this renderer does not recognise,
+/// carrying a description of the discriminant. Callers should propagate the
+/// error so the failing test reports the unknown variant with context rather
+/// than aborting the whole harness.
+pub fn render_scval(v: &ScVal) -> Result<String, String> {
     match v {
         ScVal::Bool(b) => Ok(format!("{b}")),
         ScVal::Void => Ok("void".into()),
@@ -120,6 +127,38 @@ fn scval_variant_name(v: &ScVal) -> &'static str {
     }
 }
 
+        ScVal::String(s) => Ok(format!(
+            "str:{:?}",
+            std::string::String::from_utf8_lossy(&s.0)
+        )),
+        ScVal::Bytes(b) => Ok(format!("bytes:{}", hex(b.as_slice()))),
+        ScVal::Address(a) => Ok(format!("addr:{a}")),
+        ScVal::Vec(Some(items)) => {
+            let inner: Vec<String> = items
+                .iter()
+                .map(render_scval)
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(format!("[{}]", inner.join(", ")))
+        }
+        ScVal::Vec(None) => Ok("[]".into()),
+        ScVal::Map(Some(entries)) => {
+            let inner: Vec<String> = entries
+                .iter()
+                .map(|e| {
+                    let key = render_map_key(&e.key)?;
+                    let val = render_scval(&e.val)?;
+                    Ok(format!("{key}: {val}"))
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(format!("{{{}}}", inner.join(", ")))
+        }
+        ScVal::Map(None) => Ok("{}".into()),
+        other => Err(format!(
+            "render_scval: unrecognised ScVal variant: {other:?}"
+        )),
+    }
+}
+
 fn render_map_key(k: &ScVal) -> Result<String, String> {
     match k {
         ScVal::Symbol(s) => Ok(format!("{}", s.0)),
@@ -161,6 +200,13 @@ fn to_scval(env: &Env, v: &Val) -> ScVal {
 /// The emitting contract id is intentionally omitted: it is an artefact of
 /// test registration order, not of the payload shape subscribers depend on.
 pub fn render_last_events(env: &Env) -> Result<Vec<String>, String> {
+///
+/// # Panics
+///
+/// Panics if any event topic or data is an `ScVal` variant that
+/// [`render_scval`] does not recognise. The panic message names the
+/// unrecognised variant so the failing test has actionable context.
+pub fn render_last_events(env: &Env) -> Vec<String> {
     let mut out = Vec::new();
     for (_contract, topics, data) in env.events().all().iter() {
         let topic_vals: Vec<ScVal> = topics.iter().map(|t| to_scval(env, &t)).collect();
@@ -175,6 +221,16 @@ pub fn render_last_events(env: &Env) -> Result<Vec<String>, String> {
             topic_vals.iter().map(render_scval).collect();
         out.push(format!("topics: [{}]", rendered_topics?.join(", ")));
         out.push(format!("data:   {}", render_scval(&data_sc)?));
+        let rendered_topics: Vec<String> = topic_vals
+            .iter()
+            .map(|v| render_scval(v).expect("event topic contains unrecognised ScVal variant"))
+            .collect();
+        out.push(format!("topics: [{}]", rendered_topics.join(", ")));
+        out.push(format!(
+            "data:   {}",
+            render_scval(&data_sc)
+                .expect("event data contains unrecognised ScVal variant")
+        ));
         out.push(format!(
             "xdr:    {}|{}",
             xdr_hex(&topics_sc),
@@ -262,3 +318,78 @@ pub fn render_ledger_state(env: &Env) -> Vec<String> {
 /// --- event
 
 /* … truncated 4106 chars — edit only what you need near the top … */
+/// Line-oriented diff between an expected and actual rendering, marking each
+/// differing line with `-` (expected) / `+` (actual). Returns `None` when the
+/// two are identical.
+pub fn line_diff(expected: &str, actual: &str) -> Option<String> {
+    if expected == actual {
+        return None;
+    }
+    let exp: Vec<&str> = expected.lines().collect();
+    let act: Vec<&str> = actual.lines().collect();
+    let mut out = String::new();
+    for i in 0..exp.len().max(act.len()) {
+        match (exp.get(i), act.get(i)) {
+            (Some(e), Some(a)) if e == a => out.push_str(&format!("  {e}\n")),
+            (e, a) => {
+                if let Some(e) = e {
+                    out.push_str(&format!("- {e}\n"));
+                }
+                if let Some(a) = a {
+                    out.push_str(&format!("+ {a}\n"));
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use soroban_sdk::xdr::ScVal;
+
+    // ── render_scval known-variant round-trips ────────────────────────────────
+
+    #[test]
+    fn render_bool() {
+        assert_eq!(render_scval(&ScVal::Bool(true)), Ok("true".into()));
+        assert_eq!(render_scval(&ScVal::Bool(false)), Ok("false".into()));
+    }
+
+    #[test]
+    fn render_void() {
+        assert_eq!(render_scval(&ScVal::Void), Ok("void".into()));
+    }
+
+    #[test]
+    fn render_u32() {
+        assert_eq!(render_scval(&ScVal::U32(42)), Ok("u32:42".into()));
+    }
+
+    #[test]
+    fn render_i64() {
+        assert_eq!(render_scval(&ScVal::I64(-7)), Ok("i64:-7".into()));
+    }
+
+    // ── render_scval unknown-variant returns Err ──────────────────────────────
+
+    /// `ScVal::LedgerKeyContractInstance` is a valid XDR discriminant that the
+    /// contract never emits. Feeding it to `render_scval` must return `Err`
+    /// with a descriptive message rather than aborting the harness.
+    #[test]
+    fn render_scval_unknown_variant_returns_err() {
+        let unknown = ScVal::LedgerKeyContractInstance;
+        let result = render_scval(&unknown);
+        assert!(
+            result.is_err(),
+            "expected Err for unrecognised variant, got Ok({:?})",
+            result
+        );
+        let msg = result.unwrap_err();
+        assert!(
+            msg.contains("unrecognised ScVal variant"),
+            "error message should describe the variant, got: {msg:?}"
+        );
+    }
+}
