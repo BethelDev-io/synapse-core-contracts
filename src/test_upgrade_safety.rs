@@ -41,6 +41,23 @@ fn hash(env: &Env, fill: u8) -> BytesN<32> {
     BytesN::from_array(env, &[fill; 32])
 }
 
+// ─── #540 reject zero relay threshold ─────────────────────────────────────────
+
+#[test]
+fn test_set_relay_threshold_rejects_zero() {
+    let (_env, client, _) = setup();
+    let before = client.relay_threshold();
+    assert_eq!(
+        client.try_set_relay_threshold(&0),
+        Err(Ok(ContractError::InvalidThreshold))
+    );
+    assert_eq!(
+        client.relay_threshold(),
+        before,
+        "stored threshold must be unchanged after rejecting zero"
+    );
+}
+
 // ─── #81 Timelocked upgrade ───────────────────────────────────────────────────
 
 #[test]

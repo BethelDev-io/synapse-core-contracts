@@ -51,6 +51,11 @@ pub fn relay_signer_set_ref(env: &Env) -> Option<RelaySignerSet> {
 }
 
 pub fn set_relay_threshold(env: &Env, threshold: u32) -> Result<(), Symbol> {
+    // Reject zero threshold: a zero threshold would make quorum_met trivially true.
+    if threshold == 0 {
+        return Err(symbol_short!("badth"));
+    }
+
     let mut set: RelaySignerSet = env.storage()
         .persistent()
         .get(&symbol_short!("signers"))

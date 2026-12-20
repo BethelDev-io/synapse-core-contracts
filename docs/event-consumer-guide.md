@@ -68,6 +68,25 @@ cover.
 > If `src/events.rs` gains a new event, add a decoder arm in section 2. A
 > missing arm is a completeness bug, not a nice-to-have.
 
+### `batch_processed` (emitted by `emit_batch_processed` in `final_events.rs`)
+
+`emit_batch_processed` publishes the batch summary with the following topics
+and payload fields, in this exact order:
+
+```text
+topics: [ Symbol("synapse"), Symbol("batch_processed") ]
+data:   BatchProcessed {
+    batch_id: u64,
+    processed_count: u32,
+    failed_count: u32,
+    total_amount: i128,
+}
+```
+
+Decode `topics[1] == "batch_processed"` and read the payload fields by name in
+the order above. This is the authoritative shape; any older description that
+lists different fields or a different field order is stale.
+
 ## 2. Reference decoder (Rust)
 
 The module below is a standalone reference, written against the structs in

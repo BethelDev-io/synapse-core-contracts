@@ -48,6 +48,22 @@ pub enum DataKey {
 /// Snapshot of the contract's pause state, returned by `get_pause_state`.
 /// Every persistent entry is namespaced under one of these variants so that
 /// upgrades can reason about the full storage surface.
+///
+/// # Storage encoding
+///
+/// `PauseState` is persisted to contract storage via its `#[contracttype]`
+/// derived encoding, which is part of the public surface: changing it would
+/// break existing contract state. The stored form is a two-field map/struct
+/// with the fields in declaration order:
+///
+/// 1. `paused: bool` — encoded as a single boolean value.
+/// 2. `reason: Option<String>` — encoded as `None` (void) when absent, or
+///    `Some(String)` when a reason was recorded.
+///
+/// Note that the encoding is positional (field order matters) and that the
+/// `Option` is encoded as a tagged union rather than an empty string, so
+/// `None` and `Some("")` are distinct stored values. The round-trip test in
+/// `src/test_pause.rs` pins this exact encoding for every variant.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StorageKey {
@@ -144,6 +160,10 @@ pub enum ContractError {
     NotPendingAdmin = 12,
     /// `require_guardian` failed: caller is not the guardian.
     NotGuardian = 13,
+    /// `require_pending_admin` failed: no admin transfer is pending
+    /// (issue #542). Distinct from `NotPendingAdmin` so callers can tell a
+    /// missing transfer apart from a wrong caller.
+    NoPendingAdmin = 14,
     /// The contract is paused; use `get_pause_state` (issue #470).
     ContractPaused = 20,
     /// A referenced entity already exists.
@@ -182,4 +202,7 @@ pub enum ContractError {
     StorageError = 14,
     InvalidThreshold = 15,
     DuplicateRelaySigner = 16,
+    /// A relay threshold of zero was supplied (issue #540). The threshold must
+    /// be at least 1 so `quorum_met` cannot be trivially satisfied.
+    InvalidThreshold = 25,
 }

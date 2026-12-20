@@ -31,6 +31,7 @@ in the error.
 | 15 | `GuardianRevocationFailed` | `State` | no | yes | Guardian revocation could not be applied; the guardian remains active. |
 | 14 | `InvalidTag` | `Validation` | no | no | A tag supplied to `validate_tags` was rejected. The variant now carries the offending tag string as its payload (`InvalidTag(String)`), so callers can identify exactly which entry in a batch failed instead of receiving a generic code. Added by issue #566. |
 | 14 | `InvalidTagCharacter` | `Validation` | no | no | A tag contained a byte outside printable ASCII (0x20–0x7E), e.g. a control character or non-ASCII UTF-8 byte. Added by issue #551. |
+| 14 | `NoPendingAdmin` | `State` | no | no | `require_pending_admin` was called but no admin transfer is in flight. Distinct from `NotPendingAdmin`, which means a transfer is pending but the caller is not the pending admin. Added by issue #542. |
 
 ## Issue coverage
 
@@ -49,6 +50,9 @@ The four issues this contract implements map onto the codes above:
   `validate_tags` callers can surface which tag was rejected.
 - **#551** — `InvalidTagCharacter` rejects tags containing bytes outside
   printable ASCII (0x20–0x7E) so they cannot render as replacement glyphs.
+- **#542** — `NoPendingAdmin` distinguishes "no admin transfer in flight" from
+  `NotPendingAdmin` ("wrong caller for the pending transfer") in
+  `require_pending_admin`.
 
 ## Error-code budget
 
